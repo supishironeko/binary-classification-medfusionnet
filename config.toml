@@ -5,3 +5,9 @@ url = "https://www.kaggle.com/api/v1/datasets/download/paultimothymooney/chest-x
 zip = "data/raw/chest-xray-pneumonia.zip"
 dir = "data/raw/chest_xray"
 classes = ["NORMAL", "PNEUMONIA"]
+
+[split]
+seed = 42
+n_folds = 20     # data dibagi 20 bagian, per pasien
+test_folds = 3   # 3/20 = 15% test
+val_folds = 3    # 3/20 = 15% val, sisanya (70%) train
