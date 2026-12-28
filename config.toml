@@ -11,3 +11,17 @@ seed = 42
 n_folds = 20     # data dibagi 20 bagian, per pasien
 test_folds = 3   # 3/20 = 15% test
 val_folds = 3    # 3/20 = 15% val, sisanya (70%) train
+
+[eval]
+threshold = 0.5   # dikunci untuk semua model, tidak dipilih dari data
+models = [
+  "CNN-DenseNet121", "CNN-MobileNetV2", "CNN-EfficientNetB0",
+  "MedFusionNet-DenseNet121", "MedFusionNet-MobileNetV2", "MedFusionNet-EfficientNetB0",
+]
+
+[paper]   # Arulananth et al. 2024, Modified DenseNet-121 (angka dari paper)
+accuracy = 0.9703
+precision = 0.97
+recall = 0.99
+specificity = 0.99
+auc_roc = 0.9634

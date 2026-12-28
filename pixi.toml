@@ -8,6 +8,7 @@ version = "0.1.0"
 [tasks]
 download = { cmd = "python src/download.py", description = "Download data Kaggle dan cek md5" }
 prepare = { cmd = "python src/prepare.py", depends-on = ["download"], description = "Split data per pasien dan cek sama dengan Colab" }
+evaluate = { cmd = "python src/evaluate.py", depends-on = ["prepare"], description = "Hitung metrik dari hasil Colab" }
 
 [dependencies]
 python = "3.12.*"
