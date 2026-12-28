@@ -1,0 +1,7 @@
+# Semua setting project ada di sini, bukan di dalam kode.
+
+[data]
+url = "https://www.kaggle.com/api/v1/datasets/download/paultimothymooney/chest-xray-pneumonia"
+zip = "data/raw/chest-xray-pneumonia.zip"
+dir = "data/raw/chest_xray"
+classes = ["NORMAL", "PNEUMONIA"]
