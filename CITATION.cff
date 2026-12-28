@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Kalau memakai project ini, mohon cite seperti di bawah."
+title: "Binary Classification with MedFusionNet: chest X-ray, normal vs pneumonia"
+abstract: >-
+  Capstone project for the Reproducible Research workshop. Six models (three CNN
+  backbones and three binary MedFusionNet variants) for normal vs pneumonia chest
+  X-ray classification, with a patient-level split and a one-command reproducible
+  pipeline (Pixi, Quarto, GitHub Actions).
+type: software
+authors:
+  - family-names: Polihito
+    given-names: Sultan Hafidzh
+    orcid: "https://orcid.org/0009-0004-4896-4615"
+repository-code: "https://github.com/supishironeko/binary-classification-medfusionnet"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-29"
+keywords:
+  - reproducible research
+  - medical imaging
+  - pneumonia
+  - MedFusionNet
