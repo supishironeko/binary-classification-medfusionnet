@@ -1,0 +1,31 @@
+# Environment pixi dibangun ulang dari pixi.lock, jangan di-commit
+.pixi/*
+!.pixi/config.toml
+
+# Data mentah didownload pakai script, bukan di-commit
+data/raw/**
+!data/raw/README.md
+# Data olahan dan hasil dibikin ulang oleh `pixi run reproduce`
+data/processed/**
+!data/processed/README.md
+results/**
+!results/README.md
+
+# Model hasil training (file besar)
+*.pt
+*.pth
+
+# Quarto dan Jupyter
+/.quarto/
+reports/*.html
+reports/*_files/
+**/*.quarto_ipynb
+.ipynb_checkpoints/
+
+# Sampah Python dan OS
+__pycache__/
+.DS_Store
+Thumbs.db
+# pixi environments
+.pixi/*
+!.pixi/config.toml

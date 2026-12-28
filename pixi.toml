@@ -1,0 +1,20 @@
+[workspace]
+authors = ["supishironeko <296724182+supishironeko@users.noreply.github.com>"]
+channels = ['conda-forge']
+name = "binary-classification-medfusionnet"
+platforms = ['linux-64']
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+python = "3.12.*"
+pytorch-cpu = ">=2.15.0,<3"
+torchvision = ">=0.29.2,<0.30"
+numpy = ">=2.5.5,<3"
+pandas = ">=3.1.2,<4"
+scikit-learn = ">=1.10.0,<2"
+matplotlib = ">=3.11.2,<4"
+pillow = ">=13.0.0,<14"
+quarto = ">=1.11.10,<2"
+jupyter = ">=1.1.1,<2"
