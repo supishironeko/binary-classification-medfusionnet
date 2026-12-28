@@ -1,0 +1,220 @@
+---
+title: "Binary Classification with MedFusionNet"
+subtitle: "Chest X-ray: normal vs pneumonia"
+author: "Sultan Hafidzh Polihito"
+date: today
+lang: id
+format:
+  html:
+    toc: true
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+jupyter: python3
+---
+
+```{python}
+import json
+import platform
+import tomllib
+from importlib.metadata import version
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from IPython.display import Markdown
+from sklearn.metrics import confusion_matrix, roc_curve
+
+ROOT = Path("..")
+cfg = tomllib.loads((ROOT / "config.toml").read_text())
+thr = cfg["eval"]["threshold"]
+models = cfg["eval"]["models"]
+paper = cfg["paper"]
+classes = cfg["data"]["classes"]
+
+split = pd.read_csv(ROOT / "results/split_counts.csv", index_col=0)
+acc = pd.read_csv(ROOT / "results/accuracy_split.csv")
+test = pd.read_csv(ROOT / "results/metrics_test.csv")
+res = {m: json.loads((ROOT / f"colab_results/{m}.json").read_text()) for m in models}
+
+best = test.iloc[0]   # metrics_test.csv sudah diurutkan dari F1 tertinggi
+n_total = int(split.total.sum())
+plt.rcParams.update({"figure.dpi": 110, "axes.spines.top": False, "axes.spines.right": False})
+```
+
+## Latar belakang
+
+Ini project akhir (capstone) saya untuk workshop *Reproducible Research*.
+
+Di Tugas Akhir / magang, saya memakai arsitektur **MedFusionNet** (Gorbachev et al., 2026),
+yang di paper aslinya dipakai untuk klasifikasi **multilabel**. Pertanyaan project ini:
+**apakah MedFusionNet juga bisa dipakai untuk klasifikasi binary?**
+
+Saya coba dulu di data TA saya sendiri (data klinis Ashoka, buried vs normal). Hasil terbaiknya
+MedFusionNet-MobileNetV2 dengan akurasi test 0.9259 (n = 27). Data itu data medis privat,
+jadi tidak dipublikasikan. Supaya bisa direproduksi orang lain, pipeline yang sama saya terapkan
+ke dataset publik chest X-ray (Kermany et al., 2018) dan saya bandingkan dengan paper
+Arulananth et al. (2024), yang memakai Modified DenseNet-121 pada data yang sama.
+
+## Data
+
+Dataset berisi `{python} n_total` gambar chest X-ray (NORMAL dan PNEUMONIA). Data dibagi
+70/15/15 **per pasien**, jadi gambar dari satu pasien hanya ada di satu split (tidak bocor).
+
+```{python}
+#| label: tbl-split
+#| tbl-cap: "Jumlah gambar dan pasien per split."
+split.rename_axis("split")
+```
+
+## Metode
+
+Ada 6 model: 3 backbone CNN (DenseNet121, MobileNetV2, EfficientNetB0), dan 3 versi
+MedFusionNet dengan backbone yang sama (CNN + ViT-B/16 + fusion, output diubah jadi 1 sigmoid).
+Semua model dilatih dengan setting yang sama dan dikunci: seed 42, batch 22, maksimal 30 epoch,
+early stopping, threshold `{python} thr` untuk semua model.
+
+Training butuh GPU, jadi dijalankan sekali di Google Colab (Tesla T4), lihat
+`notebooks/tuning_3backbone_medfusionnet.ipynb`. Hasilnya (probabilitas prediksi tiap gambar)
+disimpan di `colab_results/`. Semua angka, tabel, dan gambar di laporan ini dihitung ulang dari
+file tersebut setiap kali laporan di-render.
+
+## Hasil
+
+### Akurasi train, val, test
+
+```{python}
+#| label: fig-acc
+#| fig-cap: "Akurasi train, validasi, dan test per model (threshold 0.5)."
+#| fig-alt: "Grafik batang akurasi train, val, dan test untuk 6 model. Semua model sekitar 0.95 sampai 0.99, train sedikit lebih tinggi dari val dan test."
+t = acc.pivot(index="model", columns="split", values="accuracy").loc[models, ["train", "val", "test"]]
+ax = t.plot.barh(figsize=(8, 4.5), width=0.8)
+ax.set_xlim(0.9, 1.0)
+ax.set_xlabel("accuracy")
+ax.set_ylabel("")
+ax.invert_yaxis()
+ax.legend(loc="lower right")
+plt.tight_layout()
+plt.show()
+```
+
+### Metrik test
+
+```{python}
+#| label: tbl-test
+#| tbl-cap: "Metrik test set per model, diurutkan dari F1 tertinggi."
+cols = ["model", "accuracy", "precision", "recall", "specificity", "f1", "auc_roc", "mcc",
+        "TN", "FP", "FN", "TP", "best_epoch", "train_time_s"]
+test[cols].round(4).set_index("model")
+```
+
+Model terbaik (F1 tertinggi) adalah **`{python} best.model`** dengan akurasi test
+`{python} f"{best.accuracy:.4f}"`, F1 `{python} f"{best.f1:.4f}"`, dan AUC `{python} f"{best.auc_roc:.4f}"`.
+
+### Confusion matrix
+
+```{python}
+#| label: fig-cm
+#| fig-cap: "Confusion matrix test set untuk 6 model (jumlah gambar dan persen per baris)."
+#| fig-alt: "Enam confusion matrix 2x2. Hampir semua gambar ada di diagonal; kesalahan terbanyak adalah pneumonia yang diprediksi normal."
+fig, axes = plt.subplots(2, 3, figsize=(11, 7))
+for ax, m in zip(axes.flat, models):
+    y, p = np.array(res[m]["test"]["y"]), np.array(res[m]["test"]["prob"])
+    cm = confusion_matrix(y, (p >= thr).astype(int), labels=[0, 1])
+    ax.imshow(cm, cmap="Blues")
+    for i in range(2):
+        for j in range(2):
+            ax.text(j, i, f"{cm[i, j]}\n{100 * cm[i, j] / cm[i].sum():.1f}%", ha="center", va="center",
+                    color="white" if cm[i, j] > cm.max() / 2 else "black")
+    ax.set_xticks([0, 1], classes)
+    ax.set_yticks([0, 1], classes)
+    ax.set_xlabel("prediksi")
+    ax.set_ylabel("asli")
+    ax.set_title(m, fontsize=10)
+plt.tight_layout()
+plt.show()
+```
+
+### Kurva ROC
+
+```{python}
+#| label: fig-roc
+#| fig-cap: "Kurva ROC test set."
+#| fig-alt: "Kurva ROC 6 model yang hampir menempel di pojok kiri atas, semua AUC di atas 0.98."
+fig, ax = plt.subplots(figsize=(6, 5))
+for m in models:
+    y, p = np.array(res[m]["test"]["y"]), np.array(res[m]["test"]["prob"])
+    fpr, tpr, _ = roc_curve(y, p)
+    auc = test.set_index("model").loc[m, "auc_roc"]
+    ax.plot(fpr, tpr, label=f"{m} (AUC {auc:.3f})")
+ax.plot([0, 1], [0, 1], "--", c="grey")
+ax.set_xlabel("false positive rate")
+ax.set_ylabel("true positive rate")
+ax.legend(fontsize=8)
+plt.tight_layout()
+plt.show()
+```
+
+### Kurva training
+
+```{python}
+#| label: fig-loss
+#| fig-cap: "Loss train dan validasi per epoch. Garis putus-putus = epoch terbaik (val loss terendah)."
+#| fig-alt: "Enam grafik loss per epoch. Loss train dan val turun bersama, lalu training berhenti beberapa epoch setelah epoch terbaik karena early stopping."
+fig, axes = plt.subplots(2, 3, figsize=(11, 6), sharey=True)
+for ax, m in zip(axes.flat, models):
+    h = pd.DataFrame(res[m]["history"])
+    ax.plot(h.epoch, h.train_loss, "o-", ms=3, label="train")
+    ax.plot(h.epoch, h.val_loss, "o-", ms=3, label="val")
+    ax.axvline(res[m]["best_epoch"], ls="--", c="grey")
+    ax.set_title(m, fontsize=10)
+    ax.set_xlabel("epoch")
+axes[0, 0].legend()
+plt.tight_layout()
+plt.show()
+```
+
+## Perbandingan dengan paper
+
+```{python}
+#| label: tbl-paper
+#| tbl-cap: "Model terbaik project ini dibandingkan dengan Modified DenseNet-121 (Arulananth et al., 2024)."
+keys = ["accuracy", "precision", "recall", "specificity", "auc_roc"]
+pd.DataFrame({f"{best.model} (project ini)": [best[k] for k in keys],
+              "Paper (Modified DenseNet-121)": [paper[k] for k in keys]}, index=keys).round(4)
+```
+
+```{python}
+gap = paper["accuracy"] - best.accuracy
+Markdown(f"Akurasi model terbaik selisih **{gap:.4f}** dari paper ({best.accuracy:.4f} vs {paper['accuracy']:.4f}). "
+         "Bedanya, project ini memakai split per pasien, jadi gambar dari pasien yang sama tidak muncul "
+         "di train dan test sekaligus.")
+```
+
+## Catatan reproducibility
+
+- **Versi library mengubah hasil.** Dengan kode dan seed yang sama, scikit-learn 1.8 ke atas
+  memberi split yang berbeda dari Colab (4098/879/879, bukan 4079/911/866). Karena itu
+  scikit-learn dikunci ke 1.7 di `pixi.toml`, dan `src/prepare.py` otomatis mengecek bahwa
+  split sama persis dengan yang dipakai saat training.
+- **Hasil sempat salah versi.** File hasil yang pertama dimasukkan ternyata dari run lama.
+  Ketahuan karena angkanya dicek ulang ke output notebook, lalu diganti dengan run final.
+
+## Versi software
+
+```{python}
+pkgs = ["numpy", "pandas", "scikit-learn", "matplotlib"]
+Markdown("Laporan dibuat dengan Python " + platform.python_version() + ", "
+         + ", ".join(f"{p} {version(p)}" for p in pkgs)
+         + ". Training di Colab memakai torch 2.14.1 dan torchvision 0.29.1 (CUDA 13.0).")
+```
+
+## Referensi
+
+- Arulananth TS, et al. (2024). Classification of paediatric pneumonia using modified
+  DenseNet-121 deep-learning model. *IEEE Access* 12:35716.
+- Gorbachev et al. (2026). MedFusionNet. *Communications Medicine* 6:47.
+- Kermany DS, et al. (2018). Identifying medical diagnoses and treatable diseases by image-based
+  deep learning. *Cell* 172(5):1122-1131.e9. https://doi.org/10.1016/j.cell.2018.02.010
